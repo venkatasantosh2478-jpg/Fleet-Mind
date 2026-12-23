@@ -1,0 +1,96 @@
+import { StrictMode, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './AuthContext';
+import ProtectedRoute from './ProtectedRoute';
+import Splash from './Splash';
+import LoginHelicopter from './LoginHelicopter';
+import SignupConvoy from './SignupConvoy';
+import { FleetProvider } from './lib/fleetStore';
+import AppShell from './components/AppShell';
+import OwnerHome from './pages/OwnerHome';
+import OrdersFleetPage from './pages/OrdersFleetPage';
+import PlannerPage from './pages/PlannerPage';
+import MapComparePage from './pages/MapComparePage';
+import DriverPage from './pages/DriverPage';
+import DisruptionsPage from './pages/DisruptionsPage';
+import ReportsPage from './pages/ReportsPage';
+import MarketPage from './pages/MarketPage';
+import CommunityPage from './pages/CommunityPage';
+import SettingsPage from './pages/SettingsPage';
+import './index.css';
+
+function ProtectedShell({ children }: { children: JSX.Element }) {
+  return (
+    <ProtectedRoute>
+      <AppShell>{children}</AppShell>
+    </ProtectedRoute>
+  );
+}
+
+function App() {
+  const [splash, setSplash] = useState(() => {
+    try {
+      return !sessionStorage.getItem('fm-splash');
+    } catch {
+      return true;
+    }
+  });
+
+  if (splash) {
+    return (
+      <Splash
+        done={() => {
+          try {
+            sessionStorage.setItem('fm-splash', '1');
+          } catch {
+            /* storage blocked */
+          }
+          setSplash(false);
+        }}
+      />
+    );
+  }
+
+  return (
+    <FleetProvider>
+      <Routes>
+        {/* Existing Login & Signup kept untouched */}
+        <Route path="/login" element={<LoginHelicopter />} />
+        <Route path="/signup" element={<SignupConvoy />} />
+
+        {/* Stage A */}
+        <Route path="/home" element={<ProtectedShell><OwnerHome /></ProtectedShell>} />
+        <Route path="/orders" element={<ProtectedShell><OrdersFleetPage /></ProtectedShell>} />
+        <Route path="/planner" element={<ProtectedShell><PlannerPage /></ProtectedShell>} />
+
+        {/* Stage B */}
+        <Route path="/map" element={<ProtectedShell><MapComparePage /></ProtectedShell>} />
+
+        {/* Stage C */}
+        <Route path="/driver" element={<ProtectedShell><DriverPage /></ProtectedShell>} />
+
+        {/* Stage D */}
+        <Route path="/disruptions" element={<ProtectedShell><DisruptionsPage /></ProtectedShell>} />
+        <Route path="/reports" element={<ProtectedShell><ReportsPage /></ProtectedShell>} />
+
+        {/* Stage E */}
+        <Route path="/market" element={<ProtectedShell><MarketPage /></ProtectedShell>} />
+        <Route path="/community" element={<ProtectedShell><CommunityPage /></ProtectedShell>} />
+        <Route path="/settings" element={<ProtectedShell><SettingsPage /></ProtectedShell>} />
+
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    </FleetProvider>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </BrowserRouter>
+  </StrictMode>
+);
