@@ -24,12 +24,22 @@ export default function ReportsPage() {
   const { data } = useFleet();
   const [pricingMode, setPricingMode] = useState<'per_day' | 'per_van' | 'pilot'>('per_van');
   const [rate, setRate] = useState(199);
+  const [fuelPrice, setFuelPrice] = useState(96);
+  const [mileageKmL, setMileageKmL] = useState(8);
+  const [operatingDays, setOperatingDays] = useState(26);
 
   const plan = data.latestPlan;
   const estSavings = plan ? Math.round(plan.baselineCost - plan.totalCost) : 0;
+  const distanceSavedKm = plan ? Number((plan.baselineDistanceKm - plan.totalDistanceKm).toFixed(1)) : 0;
+  const dailyFuelSavedL = mileageKmL > 0 ? distanceSavedKm / mileageKmL : 0;
+  const dailyFuelSavedRs = Math.round(dailyFuelSavedL * fuelPrice);
+  const dailyFuelSpendRs =
+    plan && mileageKmL > 0 ? Math.round((plan.totalDistanceKm / mileageKmL) * fuelPrice) : 0;
+  const monthlyProjectedSpend = dailyFuelSpendRs * operatingDays;
+  const monthlyFuelSavedRs = dailyFuelSavedRs * operatingDays;
   const monthlyEstimate =
     pricingMode === 'per_day'
-      ? rate * 26
+      ? rate * operatingDays
       : pricingMode === 'per_van'
         ? rate * Math.max(1, data.vans.length)
         : Math.max(0, Math.round(estSavings * 0.2));
@@ -67,26 +77,67 @@ export default function ReportsPage() {
       {/* KPIs */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="nt-card p-4">
-          <p className="text-xs text-[var(--nt-clay)]">Est. Plan Delta</p>
-          <p className={`text-2xl font-bold mt-1 nt-tabular ${estSavings >= 0 ? 'text-[var(--nt-sage)]' : 'text-[var(--nt-terracotta)]'}`}>
-            {estSavings >= 0 ? `₹${estSavings}` : `−₹${Math.abs(estSavings)}`}
+          <p className="text-xs text-[var(--nt-clay)]">Distance Saved / Day</p>
+          <p className={`text-2xl font-bold mt-1 nt-tabular ${distanceSavedKm >= 0 ? 'text-[var(--nt-sage)]' : 'text-[var(--nt-terracotta)]'}`}>
+            {distanceSavedKm >= 0 ? `${distanceSavedKm} km` : `−${Math.abs(distanceSavedKm)} km`}
           </p>
           <p className="text-[11px] text-[var(--nt-clay)]">Vs naive baseline</p>
         </div>
         <div className="nt-card p-4">
-          <p className="text-xs text-[var(--nt-clay)]">Fuel Sample (5d)</p>
-          <p className="text-2xl font-bold mt-1 nt-tabular text-[var(--nt-forest)]">133 L</p>
-          <p className="text-[11px] text-[var(--nt-clay)]">770 km total</p>
+          <p className="text-xs text-[var(--nt-clay)]">Fuel ₹ Saved / Day</p>
+          <p className={`text-2xl font-bold mt-1 nt-tabular ${dailyFuelSavedRs >= 0 ? 'text-[var(--nt-sage)]' : 'text-[var(--nt-terracotta)]'}`}>
+            {dailyFuelSavedRs >= 0 ? `₹${dailyFuelSavedRs.toLocaleString('en-IN')}` : `−₹${Math.abs(dailyFuelSavedRs).toLocaleString('en-IN')}`}
+          </p>
+          <p className="text-[11px] text-[var(--nt-clay)] nt-tabular">Monthly ₹{monthlyFuelSavedRs.toLocaleString('en-IN')}</p>
+        </div>
+        <div className="nt-card p-4">
+          <p className="text-xs text-[var(--nt-clay)]">Monthly Projected Fuel</p>
+          <p className="text-2xl font-bold mt-1 nt-tabular text-[var(--nt-forest)]">₹{monthlyProjectedSpend.toLocaleString('en-IN')}</p>
+          <p className="text-[11px] text-[var(--nt-clay)] nt-tabular">{operatingDays} operating days</p>
         </div>
         <div className="nt-card p-4">
           <p className="text-xs text-[var(--nt-clay)]">Vehicle Reminders</p>
           <p className="text-2xl font-bold mt-1 nt-tabular text-[var(--nt-terracotta)]">1 due</p>
           <p className="text-[11px] text-[var(--nt-clay)]">AP31-T-218 service</p>
         </div>
-        <div className="nt-card p-4">
-          <p className="text-xs text-[var(--nt-clay)]">Usual Orders Due</p>
-          <p className="text-2xl font-bold mt-1 nt-tabular text-[var(--nt-forest)]">2 shops</p>
-          <p className="text-[11px] text-[var(--nt-clay)]">Based on pattern</p>
+      </section>
+
+      {/* Editable Fuel Price & Operating Days */}
+      <section className="nt-card p-5 space-y-3">
+        <h2 className="text-base font-bold text-[var(--nt-forest)]">Savings Calculator (Editable Fuel &amp; Operating Days)</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label className="text-xs font-semibold text-[var(--nt-clay)]">Fuel Price (₹ / Litre)</label>
+            <input
+              type="number"
+              min={1}
+              className="nt-input mt-1 nt-tabular"
+              value={fuelPrice}
+              onChange={e => setFuelPrice(Math.max(1, Number(e.target.value)))}
+            />
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-[var(--nt-clay)]">Avg Truck Mileage (km / L)</label>
+            <input
+              type="number"
+              min={1}
+              step="0.5"
+              className="nt-input mt-1 nt-tabular"
+              value={mileageKmL}
+              onChange={e => setMileageKmL(Math.max(1, Number(e.target.value)))}
+            />
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-[var(--nt-clay)]">Operating Days / Month</label>
+            <input
+              type="number"
+              min={1}
+              max={31}
+              className="nt-input mt-1 nt-tabular"
+              value={operatingDays}
+              onChange={e => setOperatingDays(Math.min(31, Math.max(1, Number(e.target.value))))}
+            />
+          </div>
         </div>
       </section>
 

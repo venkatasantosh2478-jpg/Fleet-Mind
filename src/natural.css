@@ -2,47 +2,52 @@
    so existing Login and Signup pages are untouched until approved. */
 
 .fm-natural {
-  --nt-page: #f7f4ec;
-  --nt-card: rgba(255, 252, 245, 0.78);
-  --nt-card-strong: rgba(255, 252, 245, 0.92);
-  --nt-border: #d9c7a3;
-  --nt-border-soft: rgba(217, 199, 163, 0.55);
-  --nt-sage: #4f6f52;
-  --nt-sage-hover: #3f5a42;
-  --nt-pale-sage: #dce5d3;
-  --nt-forest: #2f3e2f;
-  --nt-clay: #7a5c45;
+  --nt-page: transparent;
+  --nt-card: rgba(255, 255, 255, 0.52);
+  --nt-card-strong: rgba(255, 255, 255, 0.72);
+  --nt-border: rgba(255, 255, 255, 0.68);
+  --nt-border-soft: rgba(15, 23, 42, 0.14);
+  --nt-sage: #15803d;
+  --nt-sage-hover: #166534;
+  --nt-pale-sage: rgba(255, 255, 255, 0.62);
+  --nt-forest: #0f172a;
+  --nt-clay: #1e293b;
   --nt-sky: #b9cdd1;
-  --nt-terracotta: #a4562f;
-  --nt-terracotta-soft: #f6e6dc;
-  --nt-error: #991b1b;
-  --nt-error-soft: #f9e3e3;
-  --nt-overlay: rgba(247, 244, 236, 0.84);
-  --nt-shadow: 0 14px 36px -18px rgba(47, 62, 47, 0.22), 0 2px 10px -4px rgba(122, 92, 69, 0.1);
-  background-color: var(--nt-page);
+  --nt-terracotta: #b45309;
+  --nt-terracotta-soft: rgba(254, 243, 199, 0.78);
+  --nt-error: #b91c1c;
+  --nt-error-soft: rgba(254, 226, 226, 0.85);
+  --nt-overlay: rgba(255, 255, 255, 0.24);
+  --nt-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  background-color: transparent;
   color: var(--nt-forest);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
   min-height: 100vh;
 }
 
 .fm-natural.dark {
-  --nt-page: #1f2a22;
-  --nt-card: rgba(38, 51, 41, 0.82);
-  --nt-card-strong: rgba(44, 59, 47, 0.94);
-  --nt-border: #485b4c;
-  --nt-border-soft: rgba(134, 158, 138, 0.28);
-  --nt-sage: #7fa082;
-  --nt-sage-hover: #93b396;
-  --nt-pale-sage: #2e3f32;
-  --nt-forest: #f3efe4;
-  --nt-clay: #d4b996;
+  --nt-page: transparent;
+  --nt-card: rgba(15, 26, 22, 0.54);
+  --nt-card-strong: rgba(15, 26, 22, 0.72);
+  --nt-border: rgba(255, 255, 255, 0.24);
+  --nt-border-soft: rgba(255, 255, 255, 0.16);
+  --nt-sage: #a7f3d0;
+  --nt-sage-hover: #bbf7d0;
+  --nt-pale-sage: rgba(255, 255, 255, 0.14);
+  --nt-forest: #ffffff;
+  --nt-clay: #f1f5f9;
   --nt-sky: #5c757a;
-  --nt-terracotta: #df8b5c;
-  --nt-terracotta-soft: rgba(164, 86, 47, 0.22);
-  --nt-error: #f2a2a2;
-  --nt-error-soft: rgba(153, 27, 27, 0.28);
-  --nt-overlay: rgba(31, 42, 34, 0.88);
-  --nt-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.55);
+  --nt-terracotta: #fdba74;
+  --nt-terracotta-soft: rgba(180, 83, 9, 0.34);
+  --nt-error: #fca5a5;
+  --nt-error-soft: rgba(153, 27, 27, 0.38);
+  --nt-overlay: rgba(8, 18, 15, 0.52);
+  --nt-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
 .fm-natural-bg {
@@ -51,18 +56,16 @@
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(65% 48% at 92% 6%, rgba(185, 205, 209, 0.42), transparent 68%),
-    radial-gradient(58% 42% at 6% 94%, rgba(220, 229, 211, 0.55), transparent 68%),
-    radial-gradient(45% 32% at 50% 45%, rgba(217, 199, 163, 0.22), transparent 72%),
-    var(--nt-overlay);
+    linear-gradient(180deg, var(--nt-overlay) 0%, var(--nt-overlay) 100%),
+    url('/nature-road-bg.jpg') center / cover no-repeat;
 }
 
 .nt-card {
   border-radius: 1.25rem;
   border: 1px solid var(--nt-border);
   background: var(--nt-card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
   box-shadow: var(--nt-shadow);
 }
 
@@ -80,8 +83,30 @@
   transition: background-color 180ms ease, transform 180ms ease;
 }
 
+.nt-logo {
+  background: var(--nt-sage);
+  color: #ffffff;
+}
+
+.fm-natural.dark .nt-logo {
+  background: linear-gradient(135deg, #f4a261 0%, #e88d55 100%);
+  color: #1a241d;
+  box-shadow: 0 4px 12px -4px rgba(244, 162, 97, 0.45);
+}
+
 .fm-natural.dark .nt-btn-sage {
-  color: #162018;
+  background: linear-gradient(135deg, #f4a261 0%, #e88d55 100%);
+  color: #1a241d;
+  border: 1px solid rgba(251, 191, 132, 0.55);
+  box-shadow: 0 6px 16px -8px rgba(244, 162, 97, 0.5);
+}
+
+.fm-natural.dark .nt-btn-sage:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f7b278 0%, #f4a261 100%);
+}
+
+.nt-btn-sage svg {
+  stroke-width: 2.15;
 }
 
 .nt-btn-sage:hover:not(:disabled) {
@@ -109,8 +134,28 @@
   transition: background-color 180ms ease, border-color 180ms ease;
 }
 
+.nt-btn-cream svg {
+  color: #1f2a22;
+  stroke-width: 2.15;
+}
+
+.fm-natural.dark .nt-btn-cream {
+  background: rgba(24, 35, 27, 0.82);
+  border-color: rgba(244, 162, 97, 0.5);
+  color: #f8f5ef;
+}
+
+.fm-natural.dark .nt-btn-cream svg {
+  color: #f4a261;
+}
+
 .nt-btn-cream:hover:not(:disabled) {
   background: var(--nt-pale-sage);
+}
+
+.fm-natural.dark .nt-btn-cream:hover:not(:disabled) {
+  background: rgba(244, 162, 97, 0.14);
+  border-color: #f4a261;
 }
 
 .nt-input {
@@ -146,6 +191,21 @@
 
 .nt-tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Keep Recharts axis labels & legend crisp in Dark frosted mode */
+.fm-natural.dark .recharts-text,
+.fm-natural.dark .recharts-cartesian-axis-tick-value,
+.fm-natural.dark .recharts-legend-item-text {
+  fill: #f1f5f9 !important;
+  color: #f1f5f9 !important;
+}
+
+.fm-natural .recharts-text,
+.fm-natural .recharts-cartesian-axis-tick-value,
+.fm-natural .recharts-legend-item-text {
+  fill: #0f172a;
+  color: #0f172a;
 }
 
 @media (prefers-reduced-motion: reduce) {

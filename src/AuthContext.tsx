@@ -1,8 +1,11 @@
 import { createContext, ReactNode, useContext, useState } from 'react';
 
+export type AppRole = 'admin' | 'owner' | 'driver' | 'shop';
+
 export type User = {
   name: string;
   email: string;
+  role?: AppRole;
   company?: string;
   fleet?: string;
 };
@@ -14,6 +17,43 @@ export type NewAccount = {
   fleet: string;
   email: string;
   password: string;
+};
+
+export const DEMO_ACCOUNTS: Record<
+  AppRole,
+  { label: string; name: string; email: string; password: string; company: string; fleet?: string }
+> = {
+  admin: {
+    label: 'Admin',
+    name: 'Admin Controller',
+    email: 'admin@fleetmind.io',
+    password: 'admin123',
+    company: 'FleetMind HQ',
+    fleet: '50+',
+  },
+  owner: {
+    label: 'Dealer',
+    name: 'Demo User',
+    email: 'demo@fleetmind.io',
+    password: 'fleet123',
+    company: 'FleetMind Logistics',
+    fleet: '6-20',
+  },
+  driver: {
+    label: 'Driver',
+    name: 'Ramesh Rao',
+    email: 'driver@fleetmind.io',
+    password: 'driver123',
+    company: 'FleetMind Logistics',
+    fleet: '1-5',
+  },
+  shop: {
+    label: 'User',
+    name: 'Sri Sai Kirana',
+    email: 'user@fleetmind.io',
+    password: 'user123',
+    company: 'Sri Sai Retail',
+  },
 };
 
 /** Implement this with API calls to swap in a real backend. */
@@ -53,7 +93,6 @@ const remove = (k: string) => {
 };
 
 const norm = (e: string) => e.trim().toLowerCase();
-const DEMO = 'demo@fleetmind.io';
 let users = read<Stored[]>('fm-users', []);
 
 const randomSalt = () => {
@@ -74,7 +113,13 @@ const digest = async (s: string) =>
     : s;
 
 const saveSession = (u: User): User => {
-  const v: User = { name: u.name, email: u.email, company: u.company, fleet: u.fleet };
+  const v: User = {
+    name: u.name,
+    email: u.email,
+    role: u.role ?? 'owner',
+    company: u.company,
+    fleet: u.fleet,
+  };
   write('fm-user', v);
   return v;
 };
@@ -82,20 +127,33 @@ const saveSession = (u: User): User => {
 const demoAuth: AuthService = {
   current: () => read<User | null>('fm-user', null),
   async login(email, password) {
-    if (norm(email) === DEMO && password === 'fleet123') {
-      return saveSession({ name: 'Demo User', email: DEMO, company: 'FleetMind Logistics', fleet: '6-20' });
+    const e = norm(email);
+    const matchedDemo = (Object.entries(DEMO_ACCOUNTS) as [AppRole, (typeof DEMO_ACCOUNTS)[AppRole]][]).find(
+      ([, acc]) => acc.email === e && acc.password === password
+    );
+    if (matchedDemo) {
+      const [role, acc] = matchedDemo;
+      return saveSession({
+        name: acc.name,
+        email: acc.email,
+        role,
+        company: acc.company,
+        fleet: acc.fleet,
+      });
     }
-    const u = users.find(x => x.email === norm(email));
+    const u = users.find(x => x.email === e);
     return u && u.hash === (await digest(u.salt + password)) ? saveSession(u) : null;
   },
   async emailTaken(email) {
-    return norm(email) === DEMO || users.some(u => u.email === norm(email));
+    const e = norm(email);
+    return Object.values(DEMO_ACCOUNTS).some(a => a.email === e) || users.some(u => u.email === e);
   },
   async signup(a) {
     const salt = randomSalt();
     const u: Stored = {
       name: `${a.first.trim()} ${a.last.trim()}`,
       email: norm(a.email),
+      role: 'owner',
       company: a.company.trim(),
       fleet: a.fleet,
       salt,
@@ -108,16 +166,31 @@ const demoAuth: AuthService = {
   logout: () => remove('fm-user'),
 };
 
-const Ctx = createContext<(AuthService & { user: User | null }) | null>(null);
+const Ctx = createContext<(AuthService & { user: User | null; switchRole: (role: AppRole) => User }) | null>(null);
 export const useAuth = () => useContext(Ctx)!;
 
 export function AuthProvider({ children, service = demoAuth }: { children: ReactNode; service?: AuthService }) {
   const [user, setUser] = useState(service.current);
+
+  const switchRole = (role: AppRole) => {
+    const acc = DEMO_ACCOUNTS[role];
+    const next = saveSession({
+      name: acc.name,
+      email: acc.email,
+      role,
+      company: acc.company,
+      fleet: acc.fleet,
+    });
+    setUser(next);
+    return next;
+  };
+
   return (
     <Ctx.Provider
       value={{
         ...service,
         user,
+        switchRole,
         login: async (e, p) => {
           const u = await service.login(e, p);
           if (u) setUser(u);

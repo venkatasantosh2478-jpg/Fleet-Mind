@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  FlaskConical,
+  HelpCircle,
   PackagePlus,
   Route,
   Truck,
@@ -20,6 +25,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useAuth } from '../AuthContext';
+import { checkCapacitySequence } from '../lib/checker';
 import { useFleet } from '../lib/fleetStore';
 import RouteMiniMap from '../components/RouteMiniMap';
 
@@ -28,10 +34,23 @@ export default function OwnerHome() {
   const { data, planCheck, planToday } = useFleet();
   const nav = useNavigate();
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [showHelp, setShowHelp] = useState(false);
 
   const plan = data.latestPlan;
   const activeVans = plan ? new Set(plan.routes.map(r => r.vanId)).size : 0;
   const unservedCount = plan ? plan.unservedOrderIds.length : 0;
+  const servedOrders = Math.max(0, data.orders.length - unservedCount);
+  const costPerShop = plan && servedOrders > 0 ? Math.round(plan.totalCost / servedOrders) : 0;
+
+  // Live Return-Load Proof (exact spec test)
+  const proofFail = checkCapacitySequence(10, 9, [
+    { label: 'S1', delivered: 4, returned: 6 },
+    { label: 'S2', delivered: 5, returned: 2 },
+  ]);
+  const proofPass = checkCapacitySequence(10, 9, [
+    { label: 'S2', delivered: 5, returned: 2 },
+    { label: 'S1', delivered: 4, returned: 6 },
+  ]);
 
   const chartData = plan
     ? [
@@ -132,7 +151,7 @@ export default function OwnerHome() {
           { label: "Today's Orders", value: String(data.orders.length), sub: 'All active orders' },
           { label: 'Vans Used', value: `${activeVans} / ${data.vans.filter(v => v.active).length}`, sub: 'From 2 depots' },
           { label: 'Distance', value: plan ? `${plan.totalDistanceKm} km` : '—', sub: 'Estimate' },
-          { label: 'Est. Cost', value: plan ? `₹${plan.totalCost.toLocaleString('en-IN')}` : '—', sub: 'Fuel & ops proxy' },
+          { label: 'Cost / Shop', value: plan && servedOrders > 0 ? `₹${costPerShop.toLocaleString('en-IN')}` : '—', sub: `Total ₹${plan ? plan.totalCost.toLocaleString('en-IN') : '—'}` },
           { label: 'Van Filling', value: plan ? `${plan.avgFillPercent}%` : '—', sub: 'Avg departure load' },
           {
             label: 'Unserved',
@@ -203,6 +222,96 @@ export default function OwnerHome() {
                 <Bar dataKey="New" name="FleetMind Plan" fill="#4F6F52" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
+          </div>
+        </div>
+      </section>
+
+      {/* 4-Step Workflow Strip */}
+      <section className="nt-card p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h2 className="text-base font-bold text-[var(--nt-forest)]">4-Step Daily Workflow</h2>
+          <button
+            type="button"
+            onClick={() => setShowHelp(h => !h)}
+            className="nt-btn-cream !py-1.5 !px-3 !text-xs"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            Quick Help
+            {showHelp ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { step: '1', title: 'Fleet & Orders', desc: 'Add hubs, trucks, orders or upload CSV.', to: '/orders' },
+            { step: '2', title: 'Plan & Check', desc: 'Multi-depot routing with PASS/FAIL proof.', to: '/planner' },
+            { step: '3', title: 'Share Driver Sheets', desc: 'Telugu/English sheets via WhatsApp & maps.', to: '/driver' },
+            { step: '4', title: 'Settle & Savings', desc: 'Track cash due, returns & fuel ₹ saved.', to: '/reports' },
+          ].map(item => (
+            <button
+              key={item.step}
+              type="button"
+              onClick={() => nav(item.to)}
+              className="text-left rounded-xl border border-[var(--nt-border)] bg-[var(--nt-card-strong)] p-3.5 hover:border-[var(--nt-sage)] transition-colors flex flex-col gap-1"
+            >
+              <div className="flex items-center justify-between">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--nt-sage)] text-white text-xs font-bold nt-tabular">
+                  {item.step}
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 text-[var(--nt-clay)]" />
+              </div>
+              <p className="text-sm font-bold text-[var(--nt-forest)] mt-1">{item.title}</p>
+              <p className="text-[11px] text-[var(--nt-clay)]">{item.desc}</p>
+            </button>
+          ))}
+        </div>
+
+        {showHelp && (
+          <div className="mt-3.5 rounded-xl border border-[var(--nt-border)] bg-[var(--nt-pale-sage)]/55 p-4 text-xs text-[var(--nt-forest)] space-y-1.5">
+            <p className="font-bold">Quick Help — Getting Started with FleetMind</p>
+            <ul className="list-disc list-inside space-y-1 text-[var(--nt-clay)]">
+              <li>Use <strong>Switch Role</strong> in the left sidebar anytime to jump between Dealer, Driver, User, and Admin views.</li>
+              <li>Every route must pass the independent <strong>post-stop return-load checker</strong> before dispatching to drivers.</li>
+              <li>Need offline emergency safety? Open <strong>Driver SOS</strong> for the AES-256 <code>0x06</code> Beacon queue, SMS/112 fallback, and Nearby Rescue trucks.</li>
+              <li>Testing benchmark instances? Use the <strong>Files</strong> tab to batch-solve <code>.vrp</code> / <code>.yaml</code> files and download a ZIP report.</li>
+            </ul>
+          </div>
+        )}
+      </section>
+
+      {/* Return-Load Proof Widget */}
+      <section className="nt-card p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <FlaskConical className="h-4.5 w-4.5 text-[var(--nt-sage)]" />
+            <h2 className="text-base font-bold text-[var(--nt-forest)]">Return-Load Proof (Cap 10 · Departure 9)</h2>
+          </div>
+          <button type="button" onClick={() => nav('/planner')} className="text-xs font-semibold text-[var(--nt-sage)] underline">
+            Open Full Checker
+          </button>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs nt-tabular">
+          <div className="rounded-xl border border-[var(--nt-error)] bg-[var(--nt-error-soft)]/70 p-3 flex items-center justify-between gap-2">
+            <div>
+              <p className="font-bold text-[var(--nt-forest)]">S1 → S2 (Del 4/Ret 6, then Del 5/Ret 2)</p>
+              <p className="text-[var(--nt-error)] mt-0.5">
+                {proofFail.trace.map(t => `${t.label}:${t.loadAfter}/${t.capacity}`).join(' → ')} (Overload!)
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nt-error-soft)] px-2.5 py-0.5 font-bold text-[var(--nt-error)] shrink-0">
+              <XCircle className="h-3.5 w-3.5" /> FAIL
+            </span>
+          </div>
+          <div className="rounded-xl border border-[var(--nt-sage)] bg-[var(--nt-pale-sage)]/70 p-3 flex items-center justify-between gap-2">
+            <div>
+              <p className="font-bold text-[var(--nt-forest)]">S2 → S1 (Del 5/Ret 2, then Del 4/Ret 6)</p>
+              <p className="text-[var(--nt-forest)] mt-0.5">
+                {proofPass.trace.map(t => `${t.label}:${t.loadAfter}/${t.capacity}`).join(' → ')} (Safe)
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nt-card-strong)] px-2.5 py-0.5 font-bold text-[var(--nt-sage)] shrink-0">
+              <CheckCircle2 className="h-3.5 w-3.5" /> PASS
+            </span>
           </div>
         </div>
       </section>

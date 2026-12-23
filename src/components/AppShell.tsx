@@ -1,9 +1,11 @@
 import { ReactNode, useEffect, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
+  AlertOctagon,
   AlertTriangle,
   BarChart3,
   ClipboardList,
+  FileArchive,
   Home,
   LogOut,
   Map as MapIcon,
@@ -14,25 +16,33 @@ import {
   Store,
   Sun,
   Truck,
+  UserCheck,
 } from 'lucide-react';
-import { useAuth } from '../AuthContext';
+import { AppRole, DEMO_ACCOUNTS, useAuth } from '../AuthContext';
 import '../natural.css';
 
 const NAV_ITEMS = [
   { to: '/home', label: 'Owner Home', icon: Home, end: true, mobile: true },
   { to: '/orders', label: 'Orders & Fleet', icon: ClipboardList, end: false, mobile: true },
   { to: '/planner', label: 'Route Planner', icon: Route, end: false, mobile: true },
-  { to: '/map', label: 'Map & Compare', icon: MapIcon, end: false, mobile: true },
-  { to: '/driver', label: 'Driver Home', icon: Truck, end: false, mobile: true },
-  { to: '/disruptions', label: 'Disruptions', icon: AlertTriangle, end: false, mobile: false },
-  { to: '/reports', label: 'Reports', icon: BarChart3, end: false, mobile: false },
+  { to: '/map', label: 'Map & Compare', icon: MapIcon, end: false, mobile: false },
+  { to: '/driver', label: 'Driver Sheets', icon: Truck, end: false, mobile: true },
+  { to: '/sos', label: 'Driver SOS', icon: AlertOctagon, end: false, mobile: true },
+  { to: '/disruptions', label: 'Re-Plan', icon: AlertTriangle, end: false, mobile: false },
+  { to: '/reports', label: 'Savings & Reports', icon: BarChart3, end: false, mobile: false },
   { to: '/market', label: 'Bulk Market', icon: Store, end: false, mobile: false },
-  { to: '/community', label: 'Community', icon: MessageSquare, end: false, mobile: false },
+  { to: '/community', label: 'Ops & Settlement', icon: MessageSquare, end: false, mobile: false },
+  { to: '/hub', label: 'Community Hub', icon: UserCheck, end: false, mobile: false },
+  { to: '/files', label: 'Files (.vrp/.yaml)', icon: FileArchive, end: false, mobile: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false, mobile: false },
 ];
 
+const ROLE_ORDER: AppRole[] = ['owner', 'driver', 'shop', 'admin'];
+
 export default function AppShell({ children }: { children: ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, logout, switchRole } = useAuth();
+  const nav = useNavigate();
+  const [showCreds, setShowCreds] = useState(false);
   const [dark, setDark] = useState<boolean>(() => {
     try {
       return localStorage.getItem('fm-natural-theme') === 'dark';
@@ -49,15 +59,24 @@ export default function AppShell({ children }: { children: ReactNode }) {
     }
   }, [dark]);
 
+  const currentRole: AppRole = user?.role ?? 'owner';
+
+  const handleSwitchRole = (role: AppRole) => {
+    switchRole(role);
+    if (role === 'driver') nav('/driver');
+    else if (role === 'admin') nav('/settings');
+    else nav('/home');
+  };
+
   return (
     <div className={`fm-natural ${dark ? 'dark' : ''} flex flex-col lg:flex-row relative`}>
       <div className="fm-natural-bg" aria-hidden />
 
       {/* Desktop Side Menu */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 relative z-10 p-4 border-r border-[var(--nt-border)] bg-[var(--nt-card)] backdrop-blur-md">
-        <div className="flex items-center gap-2.5 px-2 py-2 mb-6">
-          <span className="h-9 w-9 rounded-xl bg-[var(--nt-sage)] text-white flex items-center justify-center shadow-sm">
-            <Truck className="h-5 w-5" strokeWidth={1.8} />
+        <div className="flex items-center gap-2.5 px-2 py-2 mb-5">
+          <span className="nt-logo h-9 w-9 rounded-xl flex items-center justify-center shadow-sm">
+            <Truck className="h-5 w-5" strokeWidth={2} />
           </span>
           <div>
             <p className="font-bold text-lg tracking-tight leading-none text-[var(--nt-forest)]">FleetMind</p>
@@ -65,37 +84,86 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <nav aria-label="Primary navigation" className="flex flex-col gap-1.5 flex-1">
-          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-[var(--nt-sage)] text-white dark:text-[#162018] shadow-sm'
-                    : 'text-[var(--nt-forest)] hover:bg-[var(--nt-pale-sage)]'
-                }`
-              }
-            >
-              <Icon className="h-4.5 w-4.5 shrink-0" strokeWidth={1.75} />
-              <span>{label}</span>
-            </NavLink>
-          ))}
+        <nav aria-label="Primary navigation" className="flex flex-col gap-1 flex-1 overflow-y-auto pr-0.5">
+          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => {
+            const isSos = to === '/sos';
+            return (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
+                    isActive
+                      ? isSos
+                        ? 'bg-[#dc2626] text-white shadow-sm'
+                        : 'bg-[var(--nt-sage)] text-white dark:text-[#162018] shadow-sm'
+                      : isSos
+                        ? 'text-[#b91c1c] dark:text-[#fca5a5] hover:bg-[#fee2e2]/70 dark:hover:bg-[#7f1d1d]/30 font-semibold'
+                        : 'text-[var(--nt-forest)] hover:bg-[var(--nt-pale-sage)]'
+                  }`
+                }
+              >
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.9} />
+                <span>{label}</span>
+              </NavLink>
+            );
+          })}
         </nav>
 
-        <div className="mt-auto pt-4 border-t border-[var(--nt-border-soft)] space-y-2">
-          <span className="nt-badge-sample w-full justify-center">Full Preview · Sample data</span>
-          <div className="px-2 py-1">
-            <p className="text-xs font-semibold text-[var(--nt-forest)] truncate">{user?.name || 'Owner'}</p>
-            <p className="text-[11px] text-[var(--nt-clay)] truncate">Owner / Dispatcher</p>
+        {/* Side Menu Switch Role + Default Demo Credentials */}
+        <div className="mt-3 pt-3 border-t border-[var(--nt-border-soft)] space-y-2">
+          <div className="flex items-center justify-between px-1">
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--nt-clay)]">
+              <UserCheck className="h-3 w-3" />
+              Switch Role
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowCreds(v => !v)}
+              className="text-[10px] font-semibold text-[var(--nt-sage)] underline"
+            >
+              {showCreds ? 'Hide creds' : 'Creds'}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={logout}
-            className="nt-btn-cream w-full !py-2 !text-xs"
-          >
+
+          <div className="grid grid-cols-2 gap-1.5">
+            {ROLE_ORDER.map(role => {
+              const active = currentRole === role;
+              return (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => handleSwitchRole(role)}
+                  className={`rounded-lg px-2 py-1.5 text-[11px] font-bold border transition-colors ${
+                    active
+                      ? 'bg-[var(--nt-sage)] text-white dark:text-[#162018] border-[var(--nt-sage)]'
+                      : 'bg-[var(--nt-card-strong)] text-[var(--nt-forest)] border-[var(--nt-border)] hover:border-[var(--nt-sage)]'
+                  }`}
+                >
+                  {DEMO_ACCOUNTS[role].label}
+                </button>
+              );
+            })}
+          </div>
+
+          {showCreds && (
+            <div className="rounded-xl border border-[var(--nt-border)] bg-[var(--nt-card-strong)] p-2.5 text-[10px] space-y-1 text-[var(--nt-forest)] nt-tabular">
+              {ROLE_ORDER.map(role => (
+                <div key={role} className="leading-tight">
+                  <strong>{DEMO_ACCOUNTS[role].label}:</strong> {DEMO_ACCOUNTS[role].email} / {DEMO_ACCOUNTS[role].password}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="px-1 pt-1">
+            <p className="text-xs font-semibold text-[var(--nt-forest)] truncate">{user?.name || 'Owner'}</p>
+            <p className="text-[11px] text-[var(--nt-clay)] truncate">
+              {DEMO_ACCOUNTS[currentRole].label} · {user?.email}
+            </p>
+          </div>
+          <button type="button" onClick={logout} className="nt-btn-cream w-full !py-2 !text-xs">
             <LogOut className="h-3.5 w-3.5" strokeWidth={1.8} />
             Logout
           </button>
@@ -107,15 +175,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
         {/* Top Bar */}
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-[var(--nt-border-soft)] bg-[var(--nt-card)] backdrop-blur-md">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="lg:hidden h-8 w-8 rounded-lg bg-[var(--nt-sage)] text-white flex items-center justify-center shrink-0">
-              <Truck className="h-4 w-4" strokeWidth={1.8} />
+            <span className="nt-logo lg:hidden h-8 w-8 rounded-lg flex items-center justify-center shrink-0">
+              <Truck className="h-4 w-4" strokeWidth={2} />
             </span>
             <div className="min-w-0">
               <p className="font-bold text-sm sm:text-base text-[var(--nt-forest)] truncate">
                 {user?.company || 'FleetMind Distribution'}
               </p>
               <p className="text-[11px] text-[var(--nt-clay)] truncate hidden sm:block">
-                Natural Tones · Estimates &amp; sample data clearly marked
+                Role: {DEMO_ACCOUNTS[currentRole].label} · Coastal Glass Theme
               </p>
             </div>
           </div>
@@ -151,21 +219,30 @@ export default function AppShell({ children }: { children: ReactNode }) {
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 border-t border-[var(--nt-border)] bg-[var(--nt-card-strong)] backdrop-blur-md"
       >
-        {NAV_ITEMS.filter(n => n.mobile).map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-semibold transition-colors ${
-                isActive ? 'text-[var(--nt-sage)]' : 'text-[var(--nt-clay)]'
-              }`
-            }
-          >
-            <Icon className="h-4 w-4" strokeWidth={1.8} />
-            <span className="truncate">{label.split(' ')[0]}</span>
-          </NavLink>
-        ))}
+        {NAV_ITEMS.filter(n => n.mobile).map(({ to, label, icon: Icon, end }) => {
+          const isSos = to === '/sos';
+          return (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-semibold transition-colors ${
+                  isSos
+                    ? isActive
+                      ? 'text-[#dc2626]'
+                      : 'text-[#b91c1c] dark:text-[#fca5a5]'
+                    : isActive
+                      ? 'text-[var(--nt-sage)]'
+                      : 'text-[var(--nt-clay)]'
+                }`
+              }
+            >
+              <Icon className="h-4 w-4" strokeWidth={1.9} />
+              <span className="truncate">{isSos ? 'SOS' : label.split(' ')[0]}</span>
+            </NavLink>
+          );
+        })}
       </nav>
     </div>
   );

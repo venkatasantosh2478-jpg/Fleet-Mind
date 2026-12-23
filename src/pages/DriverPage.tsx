@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   Banknote,
   CheckCircle2,
+  Clock,
+  Coffee,
   Download,
   FileText,
   Mic,
@@ -10,11 +12,13 @@ import {
   Phone,
   Play,
   RotateCcw,
+  Share2,
   WifiOff,
   XCircle,
 } from 'lucide-react';
 import { formatMinutes } from '../lib/checker';
 import { useFleet } from '../lib/fleetStore';
+import { useOps } from '../lib/opsStore';
 
 type Lang = 'en' | 'te' | 'hi';
 
@@ -46,8 +50,11 @@ type StopStatus = 'pending' | 'delivered' | 'returned' | 'missed';
 
 export default function DriverPage() {
   const { data } = useFleet();
+  const { state: ops, addWaitRecord, predictWaitMinutes, updateShopNote, toggleShopReady, reportTired } = useOps();
   const [lang, setLang] = useState<Lang>('en');
   const [started, setStarted] = useState(false);
+  const [waitDrafts, setWaitDrafts] = useState<Record<string, { arr: string; start: string; dep: string }>>({});
+  const [tiredBanner, setTiredBanner] = useState<string | null>(null);
   const [offlineQueue, setOfflineQueue] = useState<string[]>([]);
   const [voiceNote, setVoiceNote] = useState('');
   const [savedNotes, setSavedNotes] = useState<string[]>([]);
@@ -60,9 +67,30 @@ export default function DriverPage() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const plan = data.latestPlan;
-  const route = plan?.routes[0];
-  const driver = data.drivers[0];
+  const routes = plan?.routes || [];
+  const [selectedRouteId, setSelectedRouteId] = useState<string>('');
+  const route = routes.find(r => r.id === selectedRouteId) || routes[0];
+  const van = data.vans.find(v => v.id === route?.vanId);
+  const driver = data.drivers.find(d => d.id === van?.driverId) || data.drivers[0];
   const t = COPY[lang];
+
+  const shareWhatsApp = () => {
+    if (!route) return;
+    const header =
+      lang === 'te'
+        ? `FleetMind డ్రైవర్ షీట్ · ${route.vanCode} (${route.depotName})`
+        : lang === 'hi'
+          ? `FleetMind ड्राइवर शीट · ${route.vanCode} (${route.depotName})`
+          : `FleetMind Driver Sheet · ${route.vanCode} (${route.depotName})`;
+    const lines = route.stops.map(
+      (s, idx) =>
+        `${idx + 1}. ${s.shopName} (Del ${s.deliverUnits}, Ret ${s.returnUnits}, ETA ${formatMinutes(s.arrivalMinutes)})\n   https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lng}#map=16/${s.lat}/${s.lng}`
+    );
+    const body = `${header}\nDeparture load: ${route.departureLoad}/${route.capacityUnits} | Est: ${route.distanceKm} km\n\n${lines.join('\n')}`;
+    const url = `https://wa.me/?text=${encodeURIComponent(body)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setStatusMsg('Opened WhatsApp share sheet with route & map links.');
+  };
 
   const markStop = (orderId: string, status: StopStatus, extra?: Record<string, unknown>) => {
     setStopStates(prev => ({
@@ -153,9 +181,23 @@ export default function DriverPage() {
         </div>
       )}
 
-      {/* Downloads Bar */}
+      {/* Downloads Bar + Per-Truck Selector + WhatsApp Share */}
       <section className="nt-card p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {routes.length > 0 && (
+            <select
+              aria-label="Select truck route"
+              value={route?.id || ''}
+              onChange={e => setSelectedRouteId(e.target.value)}
+              className="nt-input !w-auto !py-1.5 !px-3 text-xs font-semibold"
+            >
+              {routes.map(r => (
+                <option key={r.id} value={r.id}>
+                  {r.vanCode} · Trip {r.tripNumber} ({r.stops.length} stops)
+                </option>
+              ))}
+            </select>
+          )}
           <button type="button" onClick={printDayPdf} className="nt-btn-sage !py-2 !text-xs">
             <FileText className="h-4 w-4" />
             {t.download} (PDF / Print)
@@ -164,6 +206,15 @@ export default function DriverPage() {
             <Download className="h-4 w-4" />
             CSV Sheet
           </button>
+          <button
+            type="button"
+            onClick={shareWhatsApp}
+            disabled={!route}
+            className="rounded-xl bg-[#16a34a] text-white px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-[#15803d] disabled:opacity-50"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            WhatsApp Share
+          </button>
           {offlineQueue.length > 0 && (
             <button type="button" onClick={syncNow} className="nt-btn-cream !py-2 !text-xs">
               Sync Queue ({offlineQueue.length})
@@ -171,16 +222,40 @@ export default function DriverPage() {
           )}
         </div>
         {route && (
-          <button
-            type="button"
-            onClick={() => setStarted(s => !s)}
-            className={started ? 'nt-btn-cream !py-2 !text-xs' : 'nt-btn-sage !py-2 !text-xs'}
-          >
-            <Play className="h-3.5 w-3.5" />
-            {started ? 'Trip Active' : 'Start Route'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const backupVan = data.vans.find(v => v.id !== route.vanId)?.code || 'Backup Van';
+                reportTired(driver?.name || 'Driver', route.vanCode, backupVan);
+                setTiredBanner(`Zero penalty logged. Safe break started & remaining stops queued for reassignment to ${backupVan}.`);
+              }}
+              className="rounded-xl border border-[#b45309] bg-[#fef3c7] text-[#92400e] px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-[#fde68a]"
+            >
+              <Coffee className="h-3.5 w-3.5" />
+              I&apos;m Tired (No Penalty)
+            </button>
+            <button
+              type="button"
+              onClick={() => setStarted(s => !s)}
+              className={started ? 'nt-btn-cream !py-2 !text-xs' : 'nt-btn-sage !py-2 !text-xs'}
+            >
+              <Play className="h-3.5 w-3.5" />
+              {started ? 'Trip Active' : 'Start Route'}
+            </button>
+          </div>
         )}
       </section>
+
+      {tiredBanner && (
+        <div role="status" className="rounded-xl border border-[#b45309] bg-[#fef3c7] px-4 py-3 text-xs font-semibold text-[#92400e] flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            <Coffee className="h-4 w-4 shrink-0" />
+            {tiredBanner}
+          </span>
+          <button type="button" onClick={() => setTiredBanner(null)} className="underline">Dismiss</button>
+        </div>
+      )}
 
       {route ? (
         <>
@@ -241,6 +316,29 @@ export default function DriverPage() {
                       {shop?.gateNote && (
                         <p className="text-xs text-[var(--nt-sage)] mt-1">Gate note: {shop.gateNote}</p>
                       )}
+                      {(() => {
+                        const pred = predictWaitMinutes(s.shopId, Math.floor(s.arrivalMinutes / 60));
+                        const shNote = ops.shopNotes[s.shopId];
+                        return (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nt-card-strong)] border border-[var(--nt-border)] px-2 py-0.5 text-[var(--nt-clay)]">
+                              <Clock className="h-3 w-3" />
+                              {pred === null ? 'Wait: Not enough data' : `Predicted wait: ~${pred} min`}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => toggleShopReady(s.shopId)}
+                              className={`rounded-full px-2.5 py-0.5 font-bold ${
+                                shNote?.ready
+                                  ? 'bg-[var(--nt-sage)] text-white'
+                                  : 'bg-[var(--nt-pale-sage)] text-[var(--nt-forest)]'
+                              }`}
+                            >
+                              {shNote?.ready ? 'Shop Ready ✓' : 'Mark Shop Ready'}
+                            </button>
+                          </div>
+                        );
+                      })()}
                     </div>
                     {st && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nt-pale-sage)] px-2.5 py-0.5 text-xs font-bold text-[var(--nt-forest)] capitalize">
@@ -266,6 +364,98 @@ export default function DriverPage() {
                     <button type="button" onClick={() => markStop(s.orderId, 'missed', { reason: missedReason })} className="nt-btn-cream !py-1.5 !px-3 !text-xs">
                       <XCircle className="h-3.5 w-3.5" /> Missed
                     </button>
+                  </div>
+
+                  {/* Wait-Smart Timestamps + Driver Amenity Notes (Gate / Parking / Toilet) */}
+                  <div className="rounded-xl border border-[var(--nt-border-soft)] bg-[var(--nt-card-strong)]/60 p-3 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-[var(--nt-forest)] flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 text-[var(--nt-sage)]" />
+                        Wait-Smart Log (Arrival · Unload Start · Departure)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const d = waitDrafts[s.orderId] || { arr: '09:00', start: '09:15', dep: '09:35' };
+                          const toMin = (hhmm: string) => {
+                            const [h, m] = hhmm.split(':').map(Number);
+                            return (h || 0) * 60 + (m || 0);
+                          };
+                          const waitMin = Math.max(0, toMin(d.start) - toMin(d.arr));
+                          addWaitRecord({
+                            shopId: s.shopId,
+                            shopName: s.shopName,
+                            hourBucket: Number(d.arr.split(':')[0]) || 9,
+                            arrivalAt: d.arr,
+                            unloadStartAt: d.start,
+                            departAt: d.dep,
+                            waitMinutes: waitMin,
+                          });
+                          setStatusMsg(`Recorded ${waitMin} min wait at ${s.shopName}. Future ETA predictions updated.`);
+                        }}
+                        className="nt-btn-cream !py-1 !px-2.5 !text-[11px]"
+                      >
+                        Save Wait Time
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <input
+                        type="time"
+                        aria-label="Arrival time"
+                        value={waitDrafts[s.orderId]?.arr || '09:00'}
+                        onChange={e =>
+                          setWaitDrafts(prev => ({
+                            ...prev,
+                            [s.orderId]: { arr: e.target.value, start: prev[s.orderId]?.start || '09:15', dep: prev[s.orderId]?.dep || '09:35' },
+                          }))
+                        }
+                        className="nt-input !py-1 text-[11px] nt-tabular"
+                      />
+                      <input
+                        type="time"
+                        aria-label="Unload start time"
+                        value={waitDrafts[s.orderId]?.start || '09:15'}
+                        onChange={e =>
+                          setWaitDrafts(prev => ({
+                            ...prev,
+                            [s.orderId]: { arr: prev[s.orderId]?.arr || '09:00', start: e.target.value, dep: prev[s.orderId]?.dep || '09:35' },
+                          }))
+                        }
+                        className="nt-input !py-1 text-[11px] nt-tabular"
+                      />
+                      <input
+                        type="time"
+                        aria-label="Departure time"
+                        value={waitDrafts[s.orderId]?.dep || '09:35'}
+                        onChange={e =>
+                          setWaitDrafts(prev => ({
+                            ...prev,
+                            [s.orderId]: { arr: prev[s.orderId]?.arr || '09:00', start: prev[s.orderId]?.start || '09:15', dep: e.target.value },
+                          }))
+                        }
+                        className="nt-input !py-1 text-[11px] nt-tabular"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                      <input
+                        className="nt-input !py-1 text-[11px]"
+                        placeholder="Gate note"
+                        value={ops.shopNotes[s.shopId]?.gate || ''}
+                        onChange={e => updateShopNote(s.shopId, { gate: e.target.value })}
+                      />
+                      <input
+                        className="nt-input !py-1 text-[11px]"
+                        placeholder="Parking note"
+                        value={ops.shopNotes[s.shopId]?.parking || ''}
+                        onChange={e => updateShopNote(s.shopId, { parking: e.target.value })}
+                      />
+                      <input
+                        className="nt-input !py-1 text-[11px]"
+                        placeholder="Toilet availability"
+                        value={ops.shopNotes[s.shopId]?.toilet || ''}
+                        onChange={e => updateShopNote(s.shopId, { toilet: e.target.value })}
+                      />
+                    </div>
                   </div>
 
                   {/* Delivery & Money Drawer */}

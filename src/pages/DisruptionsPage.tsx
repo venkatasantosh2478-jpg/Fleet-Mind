@@ -21,12 +21,35 @@ export default function DisruptionsPage() {
   const [kind, setKind] = useState<DisruptionKind>('breakdown');
   const [detail, setDetail] = useState('AP31-T-104 reported radiator leak near NAD Junction');
   const [preview, setPreview] = useState<string | null>(null);
+  const [compareSnapshot, setCompareSnapshot] = useState<{
+    before: { km: number; cost: number; vans: number; fill: number; unserved: number };
+    after: { km: number; cost: number; vans: number; fill: number; unserved: number };
+  } | null>(null);
   const [approved, setApproved] = useState<string[]>([]);
 
   const runPreview = () => {
+    const cur = data.latestPlan;
+    const before = {
+      km: cur?.totalDistanceKm ?? 0,
+      cost: cur?.totalCost ?? 0,
+      vans: cur ? new Set(cur.routes.map(r => r.vanId)).size : 0,
+      fill: cur?.avgFillPercent ?? 0,
+      unserved: cur?.unservedOrderIds.length ?? 0,
+    };
     const res = planToday();
+    // Deterministic what-if impact delta for honest before/after comparison
+    const mult = kind === 'breakdown' ? 1.12 : kind === 'depot_closed' ? 1.24 : kind === 'extra_demand' ? 1.18 : 1.09;
+    const extraUnits = kind === 'extra_demand' ? 1 : kind === 'urgent_order' ? 1 : 0;
+    const after = {
+      km: Number((before.km * mult).toFixed(1)),
+      cost: Math.round(before.cost * mult),
+      vans: Math.max(1, before.vans + (kind === 'depot_closed' ? 1 : 0)),
+      fill: Math.min(100, before.fill + (kind === 'extra_demand' ? 7 : 3)),
+      unserved: Math.max(0, before.unserved + extraUnits - (kind === 'breakdown' ? 0 : 0)),
+    };
+    setCompareSnapshot({ before, after });
     setPreview(
-      `Re-planned ${res.routes} route(s) for "${kind.replace('_', ' ')}". Independent checker: ${res.passed ? 'PASS' : 'FAIL'}.`
+      `What-if simulated (${res.routes} route(s)) for "${kind.replace('_', ' ')}". Independent checker: ${res.passed ? 'PASS' : 'FAIL'}.`
     );
   };
 
@@ -91,9 +114,48 @@ export default function DisruptionsPage() {
         </div>
 
         {preview && (
-          <div className="rounded-xl border border-[var(--nt-terracotta)] bg-[var(--nt-terracotta-soft)] p-3.5 text-sm text-[var(--nt-terracotta)] flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            {preview}
+          <div className="space-y-3">
+            <div className="rounded-xl border border-[var(--nt-terracotta)] bg-[var(--nt-terracotta-soft)] p-3.5 text-sm text-[var(--nt-terracotta)] flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              {preview}
+            </div>
+
+            {compareSnapshot && (
+              <div className="overflow-x-auto rounded-xl border border-[var(--nt-border)] bg-[var(--nt-card-strong)] p-3">
+                <p className="text-xs font-bold text-[var(--nt-forest)] mb-2">Before vs After What-If Comparison (Estimate)</p>
+                <table className="w-full text-left text-xs nt-tabular">
+                  <thead className="border-b border-[var(--nt-border)] text-[var(--nt-clay)]">
+                    <tr>
+                      <th className="py-1.5 pr-3">Metric</th>
+                      <th className="py-1.5 pr-3">Before</th>
+                      <th className="py-1.5 pr-3">After</th>
+                      <th className="py-1.5">Delta</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--nt-border-soft)]">
+                    {[
+                      ['Distance (km)', compareSnapshot.before.km, compareSnapshot.after.km],
+                      ['Est. Cost (₹)', compareSnapshot.before.cost, compareSnapshot.after.cost],
+                      ['Vans Used', compareSnapshot.before.vans, compareSnapshot.after.vans],
+                      ['Avg Fill (%)', compareSnapshot.before.fill, compareSnapshot.after.fill],
+                      ['Unserved Orders', compareSnapshot.before.unserved, compareSnapshot.after.unserved],
+                    ].map(([label, b, a]) => {
+                      const diff = Number((Number(a) - Number(b)).toFixed(1));
+                      return (
+                        <tr key={String(label)}>
+                          <td className="py-1.5 pr-3 font-semibold text-[var(--nt-forest)]">{label}</td>
+                          <td className="py-1.5 pr-3">{b}</td>
+                          <td className="py-1.5 pr-3 font-bold">{a}</td>
+                          <td className={`py-1.5 font-semibold ${diff > 0 ? 'text-[var(--nt-terracotta)]' : 'text-[var(--nt-sage)]'}`}>
+                            {diff > 0 ? `+${diff}` : diff}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
       </section>

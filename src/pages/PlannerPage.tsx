@@ -2,6 +2,8 @@ import { useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Clock,
+  Coffee,
   FlaskConical,
   HelpCircle,
   Lock,
@@ -13,6 +15,7 @@ import {
 } from 'lucide-react';
 import { checkCapacitySequence, formatMinutes } from '../lib/checker';
 import { useFleet } from '../lib/fleetStore';
+import { useOps } from '../lib/opsStore';
 
 export default function PlannerPage() {
   const {
@@ -28,8 +31,27 @@ export default function PlannerPage() {
 
   const [openWhy, setOpenWhy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
+  const [waitReordered, setWaitReordered] = useState(false);
 
+  const { state: ops, predictWaitMinutes, setFatigueLimits } = useOps();
   const plan = data.latestPlan;
+
+  // Fatigue-Safe check: compute total route hours including mandatory breaks
+  const maxWorkMin = ops.fatigue.maxWorkingHours * 60;
+  const routeFatigueCheck = (plan?.routes || []).map(r => {
+    const breakCount = Math.floor(r.estimatedMinutes / Math.max(30, ops.fatigue.continuousDriveHours * 60));
+    const totalWithBreaks = r.estimatedMinutes + breakCount * ops.fatigue.breakMinutes;
+    return {
+      routeId: r.id,
+      vanCode: r.vanCode,
+      driveMin: r.estimatedMinutes,
+      breakCount,
+      totalMin: totalWithBreaks,
+      ok: totalWithBreaks <= maxWorkMin,
+    };
+  });
+  const fatigueBlocked = routeFatigueCheck.some(rf => !rf.ok);
+  const canDispatch = Boolean(plan && planCheck?.passed && !fatigueBlocked && !plan.dispatched);
 
   // Live Key Test execution using the exact independent checker function:
   // Capacity 10, departure 9. S1 delivers 4, returns 6. S2 delivers 5, returns 2.
@@ -88,12 +110,18 @@ export default function PlannerPage() {
           <button
             type="button"
             onClick={handleDispatch}
-            disabled={!plan || !planCheck?.passed || plan.dispatched}
+            disabled={!canDispatch}
             className="nt-btn-cream"
-            title={!planCheck?.passed ? 'Blocked: plan must PASS independent checker first' : ''}
+            title={
+              fatigueBlocked
+                ? 'Blocked: route exceeds Fatigue-Safe working-hour limit'
+                : !planCheck?.passed
+                  ? 'Blocked: plan must PASS independent checker first'
+                  : ''
+            }
           >
             <Send className="h-4 w-4" />
-            {plan?.dispatched ? 'Dispatched' : 'Send to Drivers'}
+            {plan?.dispatched ? 'Dispatched' : fatigueBlocked ? 'Blocked (Fatigue)' : 'Send to Drivers'}
           </button>
         </div>
       </section>
@@ -157,6 +185,124 @@ export default function PlannerPage() {
             Verified: departure load equals total deliveries, post-stop load (load − delivered + returned) never exceeds capacity, depot stock is sufficient, time windows &amp; shifts hold, and every van returns to its depot.
           </p>
         )}
+      </section>
+
+      {/* ==================== WAIT-SMART & FATIGUE-SAFE CONTROLS ==================== */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Wait-Smart Routing */}
+        <div className="nt-card p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[var(--nt-forest)] flex items-center gap-2">
+              <Clock className="h-4.5 w-4.5 text-[var(--nt-sage)]" />
+              Wait-Smart Routing
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setWaitReordered(v => !v);
+                setNotice({
+                  kind: 'ok',
+                  msg: ops.waitRecords.length === 0
+                    ? 'Wait-Smart reorder ready — record shop waits in Driver Sheets to unlock time-of-day predictions.'
+                    : 'Reordered stops to visit shops with lower predicted waiting time first.',
+                });
+              }}
+              className="nt-btn-cream !py-1.5 !px-3 !text-xs"
+            >
+              {waitReordered ? 'Restore Original Order' : 'Reorder to Reduce Wait'}
+            </button>
+          </div>
+          <p className="text-xs text-[var(--nt-clay)]">
+            Recorded visits: <strong className="nt-tabular">{ops.waitRecords.length}</strong>. Shops without history display <strong>&quot;Not enough data&quot;</strong>.
+          </p>
+          <div className="space-y-1.5 max-h-36 overflow-y-auto text-xs nt-tabular">
+            {data.shops.map(sh => {
+              const pred = predictWaitMinutes(sh.id, 10);
+              const note = ops.shopNotes[sh.id];
+              return (
+                <div key={sh.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--nt-border-soft)] px-2.5 py-1.5 bg-[var(--nt-card-strong)]">
+                  <span className="font-semibold text-[var(--nt-forest)] truncate">
+                    {sh.name} {note?.ready ? '· Ready ✓' : ''}
+                  </span>
+                  <span className={pred === null ? 'text-[var(--nt-clay)] italic' : 'font-bold text-[var(--nt-sage)]'}>
+                    {pred === null ? 'Not enough data' : `~${pred} min wait`}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Fatigue-Safe Planning */}
+        <div className="nt-card p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[var(--nt-forest)] flex items-center gap-2">
+              <Coffee className="h-4.5 w-4.5 text-[var(--nt-sage)]" />
+              Fatigue-Safe Planning
+            </h2>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                fatigueBlocked
+                  ? 'bg-[var(--nt-error-soft)] text-[var(--nt-error)]'
+                  : 'bg-[var(--nt-pale-sage)] text-[var(--nt-forest)]'
+              }`}
+            >
+              {fatigueBlocked ? <XCircle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+              {fatigueBlocked ? 'BLOCKED — Limit Exceeded' : 'Safe (Breaks Planned)'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5 text-xs">
+            <div>
+              <label className="text-[var(--nt-clay)] font-semibold">Max Work (hrs)</label>
+              <input
+                type="number"
+                min={1}
+                max={16}
+                step="0.5"
+                value={ops.fatigue.maxWorkingHours}
+                onChange={e => setFatigueLimits({ ...ops.fatigue, maxWorkingHours: Math.max(0.5, Number(e.target.value)) })}
+                className="nt-input mt-1 !py-1.5 nt-tabular"
+              />
+            </div>
+            <div>
+              <label className="text-[var(--nt-clay)] font-semibold">Break Every (hrs)</label>
+              <input
+                type="number"
+                min={1}
+                max={8}
+                step="0.5"
+                value={ops.fatigue.continuousDriveHours}
+                onChange={e => setFatigueLimits({ ...ops.fatigue, continuousDriveHours: Math.max(0.5, Number(e.target.value)) })}
+                className="nt-input mt-1 !py-1.5 nt-tabular"
+              />
+            </div>
+            <div>
+              <label className="text-[var(--nt-clay)] font-semibold">Break (min)</label>
+              <input
+                type="number"
+                min={10}
+                max={120}
+                value={ops.fatigue.breakMinutes}
+                onChange={e => setFatigueLimits({ ...ops.fatigue, breakMinutes: Math.max(10, Number(e.target.value)) })}
+                className="nt-input mt-1 !py-1.5 nt-tabular"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1 text-xs nt-tabular">
+            {routeFatigueCheck.map(rf => (
+              <p key={rf.routeId} className={rf.ok ? 'text-[var(--nt-forest)]' : 'font-bold text-[var(--nt-error)]'}>
+                {rf.vanCode}: {(rf.driveMin / 60).toFixed(1)}h drive + {rf.breakCount} break(s) = {(rf.totalMin / 60).toFixed(1)}h / {ops.fatigue.maxWorkingHours}h {rf.ok ? '✓' : '✗ BLOCKED'}
+              </p>
+            ))}
+            {ops.tiredReports.length > 0 && (
+              <p className="text-[11px] text-[var(--nt-sage)] pt-1">
+                Latest &quot;I&apos;m tired&quot; report (no penalty): {ops.tiredReports[0].driverName} ({ops.tiredReports[0].vanCode}) · {ops.tiredReports[0].status}
+              </p>
+            )}
+          </div>
+        </div>
       </section>
 
       {/* ==================== KEY TEST LIVE PROOF WIDGET ==================== */}

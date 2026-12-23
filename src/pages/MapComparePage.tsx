@@ -25,11 +25,20 @@ export default function MapComparePage() {
   const plan = data.latestPlan;
   const [selectedVan, setSelectedVan] = useState<string>('all');
   const [showYesterday, setShowYesterday] = useState(true);
+  const [mapMode, setMapMode] = useState<'smart' | 'old'>('smart');
 
   const visibleRoutes = useMemo(() => {
     if (!plan) return [];
-    return selectedVan === 'all' ? plan.routes : plan.routes.filter(r => r.vanId === selectedVan);
-  }, [plan, selectedVan]);
+    const base = selectedVan === 'all' ? plan.routes : plan.routes.filter(r => r.vanId === selectedVan);
+    if (mapMode === 'smart') return base;
+    // "Old" naive mode: reverse stop sequence & estimate 16% longer distance for visual comparison
+    return base.map(r => ({
+      ...r,
+      distanceKm: Number((r.distanceKm * 1.16).toFixed(1)),
+      estimatedCost: Math.round(r.estimatedCost * 1.18),
+      stops: [...r.stops].reverse(),
+    }));
+  }, [plan, selectedVan, mapMode]);
 
   // Honest sample comparison ("Give me yesterday") — deliberately shows a slightly WORSE filling or higher stop count where realistic
   const yesterday = useMemo(() => {
@@ -130,8 +139,39 @@ export default function MapComparePage() {
         ))}
       </div>
 
-      {/* Full Route Map */}
+      {/* Full Route Map with Old vs Smart Toggle */}
       <section className="nt-card p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-[var(--nt-forest)]">
+            {mapMode === 'smart'
+              ? 'Showing Smart Return-Aware Plan (optimized stop order)'
+              : 'Showing Old Naive Plan (sample unoptimized stop order · +16% est. km)'}
+          </p>
+          <div className="inline-flex rounded-xl border border-[var(--nt-border)] bg-[var(--nt-card-strong)] p-0.5">
+            <button
+              type="button"
+              onClick={() => setMapMode('old')}
+              className={`rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+                mapMode === 'old'
+                  ? 'bg-[#A4562F] text-white'
+                  : 'text-[var(--nt-clay)] hover:text-[var(--nt-forest)]'
+              }`}
+            >
+              Old Plan
+            </button>
+            <button
+              type="button"
+              onClick={() => setMapMode('smart')}
+              className={`rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+                mapMode === 'smart'
+                  ? 'bg-[var(--nt-sage)] text-white dark:text-[#162018]'
+                  : 'text-[var(--nt-clay)] hover:text-[var(--nt-forest)]'
+              }`}
+            >
+              Smart Plan
+            </button>
+          </div>
+        </div>
         <RouteMiniMap depots={data.depots} routes={visibleRoutes} height={380} />
         <p className="text-xs text-[var(--nt-clay)] flex items-center gap-1.5">
           <AlertTriangle className="h-3.5 w-3.5 text-[var(--nt-terracotta)] shrink-0" />

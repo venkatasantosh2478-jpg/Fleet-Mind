@@ -7,16 +7,20 @@ import Splash from './Splash';
 import LoginHelicopter from './LoginHelicopter';
 import SignupConvoy from './SignupConvoy';
 import { FleetProvider } from './lib/fleetStore';
+import { OpsProvider } from './lib/opsStore';
 import AppShell from './components/AppShell';
 import OwnerHome from './pages/OwnerHome';
 import OrdersFleetPage from './pages/OrdersFleetPage';
 import PlannerPage from './pages/PlannerPage';
 import MapComparePage from './pages/MapComparePage';
 import DriverPage from './pages/DriverPage';
+import SosPage from './pages/SosPage';
 import DisruptionsPage from './pages/DisruptionsPage';
 import ReportsPage from './pages/ReportsPage';
 import MarketPage from './pages/MarketPage';
 import CommunityPage from './pages/CommunityPage';
+import CommunityHubPage from './pages/CommunityHubPage';
+import FilesPage from './pages/FilesPage';
 import SettingsPage from './pages/SettingsPage';
 import './index.css';
 
@@ -54,6 +58,7 @@ function App() {
 
   return (
     <FleetProvider>
+      <OpsProvider>
       <Routes>
         {/* Existing Login & Signup kept untouched */}
         <Route path="/login" element={<LoginHelicopter />} />
@@ -69,6 +74,7 @@ function App() {
 
         {/* Stage C */}
         <Route path="/driver" element={<ProtectedShell><DriverPage /></ProtectedShell>} />
+        <Route path="/sos" element={<ProtectedShell><SosPage /></ProtectedShell>} />
 
         {/* Stage D */}
         <Route path="/disruptions" element={<ProtectedShell><DisruptionsPage /></ProtectedShell>} />
@@ -77,10 +83,13 @@ function App() {
         {/* Stage E */}
         <Route path="/market" element={<ProtectedShell><MarketPage /></ProtectedShell>} />
         <Route path="/community" element={<ProtectedShell><CommunityPage /></ProtectedShell>} />
+        <Route path="/hub" element={<ProtectedShell><CommunityHubPage /></ProtectedShell>} />
+        <Route path="/files" element={<ProtectedShell><FilesPage /></ProtectedShell>} />
         <Route path="/settings" element={<ProtectedShell><SettingsPage /></ProtectedShell>} />
 
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+      </OpsProvider>
     </FleetProvider>
   );
 }
