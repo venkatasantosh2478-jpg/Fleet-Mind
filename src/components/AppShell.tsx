@@ -10,6 +10,7 @@ import {
   Home,
   KeyRound,
   Users,
+  Wrench,
   LogOut,
   Map as MapIcon,
   MessageSquare,
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { to: '/map', label: 'Map & Compare', icon: MapIcon, end: false, mobile: false },
   { to: '/driver', label: 'Driver Sheets', icon: Truck, end: false, mobile: true },
   { to: '/sos', label: 'Driver SOS', icon: AlertOctagon, end: false, mobile: true },
+  { to: '/mechanics', label: 'Mechanics', icon: Wrench, end: false, mobile: false },
   { to: '/disruptions', label: 'Re-Plan', icon: AlertTriangle, end: false, mobile: false },
   { to: '/reports', label: 'Savings & Reports', icon: BarChart3, end: false, mobile: false },
   { to: '/market', label: 'Bulk Market', icon: Store, end: false, mobile: false },
@@ -64,6 +66,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
       /* ignore */
     }
   }, [dark]);
+
+  useEffect(() => {
+    const onTheme = (e: Event) => setDark((e as CustomEvent<string>).detail === 'dark');
+    window.addEventListener('fm-theme', onTheme);
+    return () => window.removeEventListener('fm-theme', onTheme);
+  }, []);
 
   const currentRole: AppRole = user?.role ?? 'owner';
 

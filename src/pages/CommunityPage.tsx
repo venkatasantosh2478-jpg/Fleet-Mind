@@ -11,6 +11,9 @@ import {
 } from 'lucide-react';
 import { useFleet } from '../lib/fleetStore';
 import { useOps } from '../lib/opsStore';
+import { MechanicCard } from './MechanicsPage';
+import { MECHANICS } from '../lib/mechanics';
+import { Link } from 'react-router-dom';
 
 type RoadAlert = {
   id: string;
@@ -23,11 +26,6 @@ type RoadAlert = {
 const INITIAL_ALERTS: RoadAlert[] = [
   { id: 'ra-1', text: 'Heavy waterlogging near NAD flyover service lane — slow crawl.', by: 'Ramesh Rao', approved: true, expiresIn: '2h left' },
   { id: 'ra-2', text: 'Temporary market barricade near Seethammadhara junction.', by: 'Suresh Kumar', approved: false, expiresIn: 'Pending approval' },
-];
-
-const REPAIR_SHOPS = [
-  { name: 'Sri Balaji Diesel & Tyres', area: 'Gajuwaka NH16', note: 'Verified · 24h puncture & alternator' },
-  { name: 'Vizag Fleet Auto Works', area: 'Madhurawada', note: 'Verified · Coolant, radiator & brake checks' },
 ];
 
 export default function CommunityPage() {
@@ -272,18 +270,15 @@ export default function CommunityPage() {
 
       {/* Verified Repair Directory */}
       <section className="nt-card p-5 space-y-3">
-        <h2 className="text-base font-bold text-[var(--nt-forest)] flex items-center gap-2">
-          <Wrench className="h-4.5 w-4.5 text-[var(--nt-sage)]" />
-          Verified Repair Directory
-        </h2>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h2 className="text-base font-bold text-[var(--nt-forest)] flex items-center gap-2">
+            <Wrench className="h-4.5 w-4.5 text-[var(--nt-sage)]" />
+            Repair Directory — quick contact
+          </h2>
+          <Link to="/mechanics" className="nt-btn-cream !py-1.5 !px-3 !text-xs">See all mechanics</Link>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {REPAIR_SHOPS.map(rs => (
-            <div key={rs.name} className="rounded-xl border border-[var(--nt-border)] bg-[var(--nt-card-strong)] p-3.5">
-              <p className="font-bold text-sm text-[var(--nt-forest)]">{rs.name}</p>
-              <p className="text-xs text-[var(--nt-clay)]">{rs.area}</p>
-              <p className="text-[11px] font-semibold text-[var(--nt-sage)] mt-1">{rs.note}</p>
-            </div>
-          ))}
+          {MECHANICS.slice(0, 4).map(m => <MechanicCard key={m.id} m={m} />)}
         </div>
       </section>
     </div>

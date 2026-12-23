@@ -62,6 +62,9 @@ export interface AuthService {
   login(email: string, password: string): Promise<User | null>;
   signup(a: NewAccount): Promise<User>;
   emailTaken(email: string): Promise<boolean>;
+  /** Demo reset: no email is sent. Replace with a real emailed-token flow on a backend. */
+  resetPassword(email: string, newPassword: string): Promise<boolean>;
+  changePassword(email: string, oldPassword: string, newPassword: string): Promise<boolean>;
   logout(): void;
 }
 
@@ -94,6 +97,8 @@ const remove = (k: string) => {
 
 const norm = (e: string) => e.trim().toLowerCase();
 let users = read<Stored[]>('fm-users', []);
+type Override = { salt: string; hash: string };
+let overrides = read<Record<string, Override>>('fm-pw-overrides', {});
 
 const randomSalt = () => {
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
@@ -128,6 +133,14 @@ const demoAuth: AuthService = {
   current: () => read<User | null>('fm-user', null),
   async login(email, password) {
     const e = norm(email);
+    const ov = overrides[e];
+    if (ov) {
+      const acc = (Object.entries(DEMO_ACCOUNTS) as [AppRole, (typeof DEMO_ACCOUNTS)[AppRole]][]).find(([, a]) => a.email === e);
+      if ((await digest(ov.salt + password)) !== ov.hash) return null;
+      if (acc) return saveSession({ name: acc[1].name, email: acc[1].email, role: acc[0], company: acc[1].company, fleet: acc[1].fleet });
+      const su = users.find(x => x.email === e);
+      return su ? saveSession(su) : null;
+    }
     const matchedDemo = (Object.entries(DEMO_ACCOUNTS) as [AppRole, (typeof DEMO_ACCOUNTS)[AppRole]][]).find(
       ([, acc]) => acc.email === e && acc.password === password
     );
@@ -162,6 +175,19 @@ const demoAuth: AuthService = {
     users = [...users, u];
     if (typeof crypto !== 'undefined' && crypto.subtle) write('fm-users', users);
     return saveSession(u);
+  },
+  async resetPassword(email, newPassword) {
+    const e = norm(email);
+    const exists = Object.values(DEMO_ACCOUNTS).some(a => a.email === e) || users.some(u => u.email === e);
+    if (!exists) return false;
+    const salt = randomSalt();
+    overrides = { ...overrides, [e]: { salt, hash: await digest(salt + newPassword) } };
+    write('fm-pw-overrides', overrides);
+    return true;
+  },
+  async changePassword(email, oldPassword, newPassword) {
+    const ok = await demoAuth.login(email, oldPassword);
+    return ok ? demoAuth.resetPassword(email, newPassword) : false;
   },
   logout: () => remove('fm-user'),
 };

@@ -10,6 +10,9 @@ import { FleetProvider } from './lib/fleetStore';
 import { OpsProvider } from './lib/opsStore';
 import { RentalProvider } from './lib/rentalStore';
 import SlotsPage from './pages/SlotsPage';
+import ForgotPassword from './ForgotPassword';
+import MechanicsPage from './pages/MechanicsPage';
+import VoiceAgent from './components/VoiceAgent';
 import DriverDemandPage from './pages/DriverDemandPage';
 import TruckLeasePage from './pages/TruckLeasePage';
 import AppShell from './components/AppShell';
@@ -68,6 +71,8 @@ function App() {
         {/* Existing Login & Signup kept untouched */}
         <Route path="/login" element={<LoginHelicopter />} />
         <Route path="/signup" element={<SignupConvoy />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/mechanics" element={<ProtectedShell><MechanicsPage /></ProtectedShell>} />
 
         {/* Stage A */}
         <Route path="/home" element={<ProtectedShell><OwnerHome /></ProtectedShell>} />
@@ -97,6 +102,7 @@ function App() {
 
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+      <VoiceAgent />
       </RentalProvider>
       </OpsProvider>
     </FleetProvider>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Download, RotateCcw, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { useFleet } from '../lib/fleetStore';
+import ChangePasswordCard from '../components/ChangePasswordCard';
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -34,6 +35,8 @@ export default function SettingsPage() {
           {status}
         </div>
       )}
+
+      <ChangePasswordCard />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <section className="nt-card p-5 space-y-2.5">

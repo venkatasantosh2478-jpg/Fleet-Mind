@@ -214,3 +214,8 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* UI polish: calmer focus + gentle hover on cards/buttons */
+.fm-natural .nt-card{transition:box-shadow .2s ease,transform .2s ease}
+.fm-natural a:focus-visible,.fm-natural button:focus-visible,.fm-natural input:focus-visible,.fm-natural select:focus-visible,.fm-natural textarea:focus-visible{outline:3px solid #F4A261;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.fm-natural *{transition:none!important;animation:none!important}}

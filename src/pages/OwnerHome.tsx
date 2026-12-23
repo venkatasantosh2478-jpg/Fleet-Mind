@@ -4,14 +4,18 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Clock,
   ChevronDown,
   ChevronUp,
   FlaskConical,
   HelpCircle,
+  Key,
   PackagePlus,
   Route,
   Truck,
   Upload,
+  Users,
+  Wrench,
   XCircle,
 } from 'lucide-react';
 import {
@@ -224,6 +228,24 @@ export default function OwnerHome() {
             </ResponsiveContainer>
           </div>
         </div>
+      </section>
+
+      {/* Quick Action Tiles */}
+      <section aria-label="Quick actions" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {[
+          { label: 'SOS', sub: 'Emergency', to: '/sos', cls: 'bg-[#dc2626] text-white', icon: AlertTriangle },
+          { label: 'Mechanics', sub: 'Call · Chat · Map', to: '/mechanics', cls: 'bg-[#E88D55] text-[#2b1606]', icon: Wrench },
+          { label: 'Driver Sheets', sub: 'WhatsApp share', to: '/driver', cls: 'bg-[var(--nt-sage)] text-white dark:text-[#162018]', icon: Truck },
+          { label: 'Depot Slots', sub: 'Loading times', to: '/slots', cls: 'bg-[var(--nt-card-strong)] text-[var(--nt-forest)] border border-[var(--nt-border)]', icon: Clock },
+          { label: 'Hire Driver', sub: 'On demand', to: '/drivers', cls: 'bg-[var(--nt-card-strong)] text-[var(--nt-forest)] border border-[var(--nt-border)]', icon: Users },
+          { label: 'Lease Truck', sub: 'Search & book', to: '/lease', cls: 'bg-[var(--nt-card-strong)] text-[var(--nt-forest)] border border-[var(--nt-border)]', icon: Key },
+        ].map(({ label, sub, to, cls, icon: Icon }) => (
+          <button key={label} type="button" onClick={() => nav(to)} className={`rounded-2xl p-3.5 text-left shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${cls}`}>
+            <Icon className="h-5 w-5 mb-2" strokeWidth={2} />
+            <p className="text-sm font-extrabold leading-tight">{label}</p>
+            <p className="text-[11px] opacity-85">{sub}</p>
+          </button>
+        ))}
       </section>
 
       {/* 4-Step Workflow Strip */}

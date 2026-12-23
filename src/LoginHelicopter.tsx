@@ -491,8 +491,15 @@ export default function LoginHelicopter() {
               </button>
 
               <Link
+                to="/forgot-password"
+                className="block text-center text-xs sm:text-sm font-medium text-[#2563EB] mt-3 hover:underline underline-offset-4"
+              >
+                Forgot password?
+              </Link>
+
+              <Link
                 to="/signup"
-                className="block text-center text-xs sm:text-sm font-medium text-[#475569] mt-3.5 underline underline-offset-4 hover:text-[#2563EB] transition-colors"
+                className="block text-center text-xs sm:text-sm font-medium text-[#475569] mt-2.5 underline underline-offset-4 hover:text-[#2563EB] transition-colors"
               >
                 Create an account
               </Link>
