@@ -8,6 +8,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useFleet } from '../lib/fleetStore';
+import CapacitySuggestions from '../components/CapacitySuggestions';
 
 type DisruptionKind = 'breakdown' | 'depot_closed' | 'urgent_order' | 'extra_demand';
 
@@ -159,6 +160,8 @@ export default function DisruptionsPage() {
           </div>
         )}
       </section>
+
+      <CapacitySuggestions breakdown={kind === 'breakdown'} />
 
       {/* Nearby Partner Vehicles */}
       <section className="nt-card p-5 space-y-3">

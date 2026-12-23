@@ -16,6 +16,7 @@ import {
 import { checkCapacitySequence, formatMinutes } from '../lib/checker';
 import { useFleet } from '../lib/fleetStore';
 import { useOps } from '../lib/opsStore';
+import CapacitySuggestions from '../components/CapacitySuggestions';
 
 export default function PlannerPage() {
   const {
@@ -186,6 +187,8 @@ export default function PlannerPage() {
           </p>
         )}
       </section>
+
+      <CapacitySuggestions />
 
       {/* ==================== WAIT-SMART & FATIGUE-SAFE CONTROLS ==================== */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">

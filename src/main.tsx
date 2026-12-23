@@ -8,6 +8,10 @@ import LoginHelicopter from './LoginHelicopter';
 import SignupConvoy from './SignupConvoy';
 import { FleetProvider } from './lib/fleetStore';
 import { OpsProvider } from './lib/opsStore';
+import { RentalProvider } from './lib/rentalStore';
+import SlotsPage from './pages/SlotsPage';
+import DriverDemandPage from './pages/DriverDemandPage';
+import TruckLeasePage from './pages/TruckLeasePage';
 import AppShell from './components/AppShell';
 import OwnerHome from './pages/OwnerHome';
 import OrdersFleetPage from './pages/OrdersFleetPage';
@@ -59,6 +63,7 @@ function App() {
   return (
     <FleetProvider>
       <OpsProvider>
+      <RentalProvider>
       <Routes>
         {/* Existing Login & Signup kept untouched */}
         <Route path="/login" element={<LoginHelicopter />} />
@@ -85,10 +90,14 @@ function App() {
         <Route path="/community" element={<ProtectedShell><CommunityPage /></ProtectedShell>} />
         <Route path="/hub" element={<ProtectedShell><CommunityHubPage /></ProtectedShell>} />
         <Route path="/files" element={<ProtectedShell><FilesPage /></ProtectedShell>} />
+        <Route path="/slots" element={<ProtectedShell><SlotsPage /></ProtectedShell>} />
+        <Route path="/drivers" element={<ProtectedShell><DriverDemandPage /></ProtectedShell>} />
+        <Route path="/lease" element={<ProtectedShell><TruckLeasePage /></ProtectedShell>} />
         <Route path="/settings" element={<ProtectedShell><SettingsPage /></ProtectedShell>} />
 
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+      </RentalProvider>
       </OpsProvider>
     </FleetProvider>
   );
