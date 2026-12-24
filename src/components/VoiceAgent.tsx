@@ -4,12 +4,14 @@ import { AlertOctagon, Bolt, Moon, Mic, MicOff, Phone, Route, Truck, Volume2, Vo
 import { AppRole, DEMO_ACCOUNTS, useAuth } from '../AuthContext';
 import { useFleet } from '../lib/fleetStore';
 import { formatMinutes } from '../lib/checker';
+import { ROLE_HOME, canOpen } from '../roles';
 
 type Lang = 'en' | 'te' | 'hi';
 const REC_LANG: Record<Lang, string> = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' };
 const OPENING: Record<Lang, string> = { en: 'Opening', te: 'తెరుస్తున్నాను', hi: 'खोल रहा हूँ' };
 
 const PAGES: { path: string; name: string; keys: string[]; auth: boolean }[] = [
+  { path: '/agency', name: 'Agency Console', keys: ['agency', 'expenses', 'expense', 'petrol', 'bills'], auth: true },
   { path: '/sos', name: 'Driver SOS', keys: ['sos', 'emergency', 'help me', 'मदद', 'सहायता', 'సహాయం', 'ఎస్ఓఎస్', 'एसओएस'], auth: true },
   { path: '/mechanics', name: 'Mechanics', keys: ['mechanic', 'repair', 'breakdown', 'garage', 'मैकेनिक', 'మెకానిక్'], auth: true },
   { path: '/home', name: 'Owner Home', keys: ['home', 'dashboard', 'होम', 'హోమ్'], auth: true },
@@ -64,6 +66,7 @@ export default function VoiceAgent() {
 
   const go = (path: string, name: string, auth: boolean) => {
     if (auth && !user) { nav('/login'); return say('Please sign in first.'); }
+    if (auth && !canOpen(user?.role, path)) return say(`${name} is not available for your role.`);
     nav(path);
     say(`${OPENING[lang]} ${name}`);
   };
@@ -77,13 +80,12 @@ export default function VoiceAgent() {
     if (/log ?out|sign out/.test(t)) { logout(); nav('/login'); return say('You are logged out.'); }
     if (/create account|sign ?up|register/.test(t)) return go('/signup', 'Create account', false);
     if (/(sign in|log ?in)/.test(t)) return user ? say('You are already signed in.') : go('/login', 'Sign in', false);
-    const role = t.match(/(?:switch|change)(?: role)?(?: to)? (dealer|owner|driver|user|admin)/);
+    const role = t.match(/(?:switch|change)(?: role)?(?: to)? (dealer|owner|driver|user|admin|agency)/);
     if (role) {
       if (!user) return say('Please sign in first.');
-      const map: Record<string, AppRole> = { dealer: 'owner', owner: 'owner', driver: 'driver', user: 'shop', admin: 'admin' };
+      const map: Record<string, AppRole> = { dealer: 'owner', owner: 'owner', driver: 'driver', user: 'shop', admin: 'admin', agency: 'agency' };
       const r = map[role[1]];
-      switchRole(r);
-      nav(r === 'driver' ? '/driver' : r === 'admin' ? '/settings' : '/home');
+      void switchRole(r).then(() => nav(ROLE_HOME[r]));
       return say(`Switched to ${DEMO_ACCOUNTS[r].label}.`);
     }
     if (/plan (today|my day|routes)/.test(t)) {

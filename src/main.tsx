@@ -1,7 +1,9 @@
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from './AuthContext';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from './AuthContext';
+import { ROLE_HOME, canOpen } from './roles';
+import AgencyPage from './pages/AgencyPage';
 import ProtectedRoute from './ProtectedRoute';
 import Splash from './Splash';
 import LoginHelicopter from './LoginHelicopter';
@@ -31,10 +33,19 @@ import FilesPage from './pages/FilesPage';
 import SettingsPage from './pages/SettingsPage';
 import './index.css';
 
+function RoleGate({ children }: { children: JSX.Element }) {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  if (user && !canOpen(user.role, pathname)) return <Navigate to={ROLE_HOME[user.role ?? 'owner']} replace />;
+  return children;
+}
+
 function ProtectedShell({ children }: { children: JSX.Element }) {
   return (
     <ProtectedRoute>
-      <AppShell>{children}</AppShell>
+      <RoleGate>
+        <AppShell>{children}</AppShell>
+      </RoleGate>
     </ProtectedRoute>
   );
 }
@@ -73,6 +84,7 @@ function App() {
         <Route path="/signup" element={<SignupConvoy />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/mechanics" element={<ProtectedShell><MechanicsPage /></ProtectedShell>} />
+        <Route path="/agency" element={<ProtectedShell><AgencyPage /></ProtectedShell>} />
 
         {/* Stage A */}
         <Route path="/home" element={<ProtectedShell><OwnerHome /></ProtectedShell>} />

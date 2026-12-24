@@ -4,6 +4,7 @@ import {
   AlertOctagon,
   AlertTriangle,
   BarChart3,
+  Building2,
   ClipboardList,
   CalendarClock,
   FileArchive,
@@ -23,10 +24,12 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { AppRole, DEMO_ACCOUNTS, useAuth } from '../AuthContext';
+import { ROLE_HOME, ROLE_PAGES } from '../roles';
 import '../natural.css';
 
 const NAV_ITEMS = [
   { to: '/home', label: 'Owner Home', icon: Home, end: true, mobile: true },
+  { to: '/agency', label: 'Agency Console', icon: Building2, end: false, mobile: true },
   { to: '/orders', label: 'Orders & Fleet', icon: ClipboardList, end: false, mobile: true },
   { to: '/planner', label: 'Route Planner', icon: Route, end: false, mobile: true },
   { to: '/map', label: 'Map & Compare', icon: MapIcon, end: false, mobile: false },
@@ -45,7 +48,7 @@ const NAV_ITEMS = [
   { to: '/settings', label: 'Settings', icon: Settings, end: false, mobile: false },
 ];
 
-const ROLE_ORDER: AppRole[] = ['owner', 'driver', 'shop', 'admin'];
+const ROLE_ORDER: AppRole[] = ['owner', 'driver', 'shop', 'agency', 'admin'];
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const { user, logout, switchRole } = useAuth();
@@ -74,12 +77,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   const currentRole: AppRole = user?.role ?? 'owner';
+  const navItems = NAV_ITEMS.filter(n => ROLE_PAGES[currentRole].includes(n.to.slice(1)));
+  const mobileItems = [...navItems.filter(n => n.mobile), ...navItems.filter(n => !n.mobile)].slice(0, 5);
+  const showDemoTools = import.meta.env.DEV;
 
-  const handleSwitchRole = (role: AppRole) => {
-    switchRole(role);
-    if (role === 'driver') nav('/driver');
-    else if (role === 'admin') nav('/settings');
-    else nav('/home');
+  const handleSwitchRole = async (role: AppRole) => {
+    await switchRole(role);
+    nav(ROLE_HOME[role]);
   };
 
   return (
@@ -99,7 +103,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav aria-label="Primary navigation" className="flex flex-col gap-1 flex-1 overflow-y-auto pr-0.5">
-          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => {
+          {navItems.map(({ to, label, icon: Icon, end }) => {
             const isSos = to === '/sos';
             return (
               <NavLink
@@ -125,8 +129,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        {/* Side Menu Switch Role + Default Demo Credentials */}
+        {/* Side Menu Switch Role + Default Demo Credentials (development builds only) */}
         <div className="mt-3 pt-3 border-t border-[var(--nt-border-soft)] space-y-2">
+          {showDemoTools && <>
           <div className="flex items-center justify-between px-1">
             <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--nt-clay)]">
               <UserCheck className="h-3 w-3" />
@@ -170,6 +175,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               ))}
             </div>
           )}
+          </>}
 
           <div className="px-1 pt-1">
             <p className="text-xs font-semibold text-[var(--nt-forest)] truncate">{user?.name || 'Owner'}</p>
@@ -231,9 +237,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
       {/* Mobile Bottom Menu */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 border-t border-[var(--nt-border)] bg-[var(--nt-card-strong)] backdrop-blur-md"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 grid border-t border-[var(--nt-border)] bg-[var(--nt-card-strong)] backdrop-blur-md"
+        style={{ gridTemplateColumns: `repeat(${Math.max(1, mobileItems.length)}, minmax(0, 1fr))` }}
       >
-        {NAV_ITEMS.filter(n => n.mobile).map(({ to, label, icon: Icon, end }) => {
+        {mobileItems.map(({ to, label, icon: Icon, end }) => {
           const isSos = to === '/sos';
           return (
             <NavLink

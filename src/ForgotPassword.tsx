@@ -7,10 +7,10 @@ const input =
 
 /** Demo reset flow. No email is sent: the code is shown on screen and labelled as such. */
 export default function ForgotPassword() {
-  const { emailTaken, resetPassword } = useAuth();
+  const { requestReset, confirmReset } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState<string | undefined>();
   const [typed, setTyped] = useState('');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
@@ -21,23 +21,23 @@ export default function ForgotPassword() {
     e.preventDefault();
     setError('');
     setBusy(true);
-    const ok = await emailTaken(email);
+    const res = await requestReset(email);
     setBusy(false);
-    if (!ok) return setError('No account found with that email.');
-    setCode(String(Math.floor(100000 + Math.random() * 900000)));
+    if (!res.ok) return setError('No account found with that email.');
+    setCode(res.devCode);
     setStep(2);
   };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (typed.trim() !== code) return setError('That code is not correct.');
+    if (!typed.trim()) return setError('Enter the 6-digit code.');
     if (pw.length < 8) return setError('Password must be 8+ characters.');
     if (pw !== pw2) return setError('Passwords do not match.');
     setBusy(true);
-    const ok = await resetPassword(email, pw);
+    const ok = await confirmReset(email, typed, pw);
     setBusy(false);
-    if (!ok) return setError('Could not reset the password. Try again.');
+    if (!ok) return setError('That code is not correct or has expired.');
     setStep(3);
   };
 
@@ -65,7 +65,11 @@ export default function ForgotPassword() {
         {step === 2 && (
           <form onSubmit={save} noValidate className="space-y-3">
             <p className="text-xs rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E3A8A] px-3 py-2">
-              <strong>Demo mode:</strong> no email is sent. Your code is <strong className="tabular-nums tracking-widest">{code}</strong>.
+              {code ? (
+                <><strong>Demo mode:</strong> no email provider is connected, so your code is shown here: <strong className="tabular-nums tracking-widest">{code}</strong>. It expires in 10 minutes.</>
+              ) : (
+                <>If the account exists, a code was sent to your email. It expires in 10 minutes.</>
+              )}
             </p>
             <label className="block text-xs font-semibold text-[#334155]">6-digit code
               <input className={`${input} mt-1 tabular-nums`} inputMode="numeric" maxLength={6} value={typed} onChange={e => setTyped(e.target.value)} />
